@@ -24,10 +24,15 @@ import io.qameta.allure.core.InMemoryReportStorage;
 import io.qameta.allure.core.LaunchResults;
 import io.qameta.allure.core.MarkdownDescriptionsPlugin;
 import io.qameta.allure.entity.TestResult;
+import org.jsoup.Jsoup;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -92,28 +97,52 @@ class MarkdownAggregatorTest {
                 .containsExactly("desc", "descHtml");
     }
 
-    /**
-     * Verifies processing description for markdown description aggregation.
-     */
-    @Description
-    @Test
-    void shouldProcessDescription() {
+    static Stream<Arguments> descriptions() {
+        return Stream.of(
+                Arguments.of("desc", "<p>desc</p>"),
+                Arguments.of(
+                        "**[Guide](https://example.org/guide)**",
+                        "<p><strong><a href=\"https://example.org/guide\">Guide</a></strong></p>"
+                ),
+                Arguments.of("[Suites](#suites)", "<p><a href=\"#suites\">Suites</a></p>"),
+                Arguments.of("[Log](data/attachments/log.txt)", "<p><a href=\"data/attachments/log.txt\">Log</a></p>"),
+                Arguments.of("[Log](//example.org/log)", "<p><a>Log</a></p>"),
+                Arguments.of("---", "<hr>"),
+                Arguments.of(
+                        "| Name | Duration |\n| :--- | ---: |\n| Build | 5s |",
+                        "<table><thead><tr><th align=\"left\">Name</th><th align=\"right\">Duration</th></tr></thead>"
+                                + "<tbody><tr><td align=\"left\">Build</td><td align=\"right\">5s</td></tr></tbody></table>"
+                ),
+                Arguments.of("![Build status](https://example.org/build.svg)", "<p>Build status</p>"),
+                Arguments.of("![Build &lt;status&gt; &amp; logs](badge.svg)", "<p>Build &lt;status&gt; &amp; logs</p>"),
+                Arguments.of("[Log](JaVaScRiPt:)", "<p><a>Log</a></p>"),
+                Arguments.of("[Log](java&#115;cript:)", "<p><a>Log</a></p>"),
+                Arguments.of("[Log][ref]\n\n[ref]: JaVaScRiPt:", "<p><a>Log</a></p>"),
+                Arguments.of("<JaVaScRiPt:>", "<p><a>JaVaScRiPt:</a></p>")
+        );
+    }
+
+    @Description("Check that stored Markdown preserves report links, formatting and image text while filtering unsafe URLs.")
+    @ParameterizedTest
+    @MethodSource("descriptions")
+    void shouldProcessDescription(final String markdown, final String expectedHtml) {
         final Configuration configuration = ConfigurationBuilder.bundled().build();
 
         final MarkdownDescriptionsPlugin aggregator = new MarkdownDescriptionsPlugin();
 
         final TestResult result = new TestResult()
                 .setName("some")
-                .setDescription("desc");
+                .setDescription(markdown);
         final DefaultLaunchResults launchResults = new DefaultLaunchResults(
                 Collections.singleton(result),
                 Collections.emptyMap(),
                 Collections.emptyMap()
         );
         aggregateMarkdownDescriptions(aggregator, configuration, Collections.singletonList(launchResults));
-        assertThat(result)
-                .extracting(TestResult::getDescription, TestResult::getDescriptionHtml)
-                .containsExactly("desc", "<p>desc</p>\n");
+        Allure.attachment("Markdown description", "text/plain", result.getDescription());
+        Allure.attachment("Stored descriptionHtml", "text/plain", result.getDescriptionHtml());
+        assertThat(result.getDescription()).isEqualTo(markdown);
+        assertThat(result.getDescriptionHtml()).isEqualTo(Jsoup.parseBodyFragment(expectedHtml).body().html());
     }
 
     private void aggregateMarkdownDescriptions(
