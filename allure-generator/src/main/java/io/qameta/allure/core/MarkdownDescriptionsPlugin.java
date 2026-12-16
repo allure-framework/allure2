@@ -18,6 +18,7 @@ package io.qameta.allure.core;
 import io.qameta.allure.Aggregator2;
 import io.qameta.allure.ReportStorage;
 import io.qameta.allure.context.MarkdownContext;
+import io.qameta.allure.util.HtmlSanitizerUtils;
 
 import java.util.List;
 import java.util.Objects;
@@ -43,7 +44,7 @@ public class MarkdownDescriptionsPlugin implements Aggregator2 {
                 .filter(result -> isEmpty(result.getDescriptionHtml()) && !isEmpty(result.getDescription()))
                 .forEach(result -> {
                     final String html = context.getValue().apply(result.getDescription());
-                    result.setDescriptionHtml(html);
+                    result.setDescriptionHtml(HtmlSanitizerUtils.sanitizeMarkdownHtml(html));
                 });
     }
 
