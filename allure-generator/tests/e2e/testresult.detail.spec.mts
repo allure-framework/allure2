@@ -64,6 +64,27 @@ for (const mode of reportModes) {
       await expect(tooltip).not.toContainText("&nbsp;");
     });
 
+    test("keeps milliseconds in duration and step time ranges", async ({ page }) => {
+      await openCaseFromTree(page, {
+        fixture: uiDemo.name,
+        mode,
+        tab: "suites",
+        caseName: uiDemo.cases.failedPullRequest,
+      });
+
+      // Both ends must carry three millisecond digits, so a sub-second range stays readable
+      // and a value such as 66ms is not rendered as ".66".
+      const range = /\d{1,2}:\d{2}:\d{2}\.\d{3}\s*\u2013\s*\d{1,2}:\d{2}:\d{2}\.\d{3}/;
+
+      const duration = page.locator(".test-result-overview [data-tooltip]", {
+        hasText: "Duration:",
+      });
+      await expect(duration).toHaveAttribute("data-tooltip", range);
+
+      const stepTime = stepLocator(page, uiDemo.htmlAttachmentStep).locator(".step-stats__time");
+      await expect(stepTime).toHaveAttribute("data-tooltip", range);
+    });
+
     test("links only whole absolute parameter values", async ({ page }) => {
       await openCaseFromTree(page, {
         fixture: detectedLinks.name,
