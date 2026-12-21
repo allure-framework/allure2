@@ -11,6 +11,7 @@ export default function formatTime(
   return [
     nextDate.getHours(),
     pad(nextDate.getMinutes(), 2, "0"),
-    pad(nextDate.getSeconds(), 2, "0") + (showMilliseconds ? `.${nextDate.getMilliseconds()}` : ""),
+    pad(nextDate.getSeconds(), 2, "0") +
+      (showMilliseconds ? `.${pad(nextDate.getMilliseconds(), 3, "0")}` : ""),
   ].join(":");
 }
