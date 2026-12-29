@@ -118,6 +118,10 @@ public class ReportGenerator {
                 .filter(this::isValidResultsDirectory)
                 .map(this::readResults)
                 .collect(Collectors.toList());
+        if (results.stream().allMatch(launch -> launch.getAllResults().isEmpty()
+                && launch.getGlobalErrors().isEmpty() && launch.getGlobalAttachments().isEmpty())) {
+            LOGGER.warn("No test results found in the supplied results directories. Check the results paths and input format.");
+        }
         aggregate(results, storage);
         new ReportWebGenerator().generate(configuration, storage, outputDirectory);
     }
