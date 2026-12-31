@@ -30,7 +30,7 @@ final class OrClause implements Clause {
     @Override
     public boolean eval(final byte[] data) {
         for (Clause clause : clauses) {
-            if (!clause.eval(data)) {
+            if (clause.eval(data)) {
                 return true;
             }
         }

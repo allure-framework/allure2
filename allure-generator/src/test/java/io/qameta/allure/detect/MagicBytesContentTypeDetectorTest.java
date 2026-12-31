@@ -18,9 +18,13 @@ package io.qameta.allure.detect;
 import io.qameta.allure.Allure;
 import io.qameta.allure.Description;
 import org.apache.commons.io.IOUtils;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -75,6 +79,31 @@ class MagicBytesContentTypeDetectorTest {
 
         assertThat(detectedContentType)
                 .isEqualTo(expectedContentType);
+    }
+
+    /**
+     * The BMP signature only matches when the bit-count field at offset 28 holds one of the
+     * allowed values, expressed as an OrClause over the candidate values. A valid bit count
+     * must still be detected, and a bit count outside the allowed set must not be forced to BMP.
+     */
+    @Test
+    void shouldHonorOrClauseForBmpBitCount() {
+        assertEquals(
+                "image/bmp",
+                MagicBytesContentTypeDetector.detectContentType(bmpHeaderWithBitCount((byte) 0x08))
+        );
+        assertNull(
+                MagicBytesContentTypeDetector.detectContentType(bmpHeaderWithBitCount((byte) 0x02))
+        );
+    }
+
+    private static byte[] bmpHeaderWithBitCount(final byte bitCount) {
+        final byte[] header = new byte[40];
+        header[0] = 0x42;
+        header[1] = 0x4D;
+        header[26] = 0x01;
+        header[28] = bitCount;
+        return header;
     }
 
     private String describeMagicBytes(final byte[] content) {
